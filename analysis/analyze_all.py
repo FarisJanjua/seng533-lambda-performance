@@ -231,6 +231,29 @@ def fig_cold_warm(d, mems):
     fig.savefig(OUT / "fig_cold_vs_warm_all.png"); plt.close(fig)
 
 
+def fig_baseline(d, mems):
+    """Baseline cold and warm client latency at every memory size, both sessions."""
+    b = d[d.workload == "baseline"]
+    fig, ax = plt.subplots(figsize=(7, 3.7))
+    x = np.arange(len(mems))
+    for k, (st, col) in enumerate((("cold", BLUE), ("warm", ORANGE))):
+        box = [b[(b.start_type == st) & (b.memory_mb == m)].client_ms.values for m in mems]
+        n = len(box[0])
+        ax.boxplot(box, positions=x + (k - 0.5) * 0.38, widths=0.3, patch_artist=True,
+                   boxprops=dict(facecolor=col, edgecolor=col),
+                   medianprops=dict(color="white", linewidth=1.6), whiskerprops=dict(color=col),
+                   capprops=dict(color=col),
+                   flierprops=dict(marker="o", markersize=3, markerfacecolor=col, markeredgecolor=col, alpha=0.6))
+        ax.plot([], [], color=col, linewidth=6, label=f"{st.title()} start ({n} per size)")
+    ax.set_yscale("log"); ax.yaxis.set_major_formatter(PLAIN)
+    ax.set_yticks([10, 20, 50, 100, 200, 500, 1000])
+    ax.set_xticks(x, [str(m) for m in mems])
+    ax.set(xlabel="Configured memory (MB)", ylabel="Client latency (ms, log scale)",
+           title="Baseline workload: cold vs warm client latency, both sessions")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
+    fig.savefig(OUT / "fig_baseline_cold_warm.png"); plt.close(fig)
+
+
 def fig_cold_breakdown(d, mems):
     """Median warm latency next to the median cold latency split into its parts, at 1769 MB."""
     x1 = d[d.memory_mb == ONE_VCPU_MB]
@@ -305,7 +328,7 @@ def main():
     s = summary_table(d); s.to_csv(OUT / "summary_all.csv", index=False)
     t = session_table(d); t.to_csv(OUT / "session_comparison.csv", index=False)
     fig_cpu_scaling(d, mems); fig_cpu_share(d, mems); fig_io(d, mems)
-    fig_cold_warm(d, mems); fig_io_cold_warm(d, mems); fig_cold_breakdown(d, mems); fig_init(d, mems); fig_cost(s, mems)
+    fig_cold_warm(d, mems); fig_io_cold_warm(d, mems); fig_cold_breakdown(d, mems); fig_baseline(d, mems); fig_init(d, mems); fig_cost(s, mems)
     pd.set_option("display.width", 250, "display.max_columns", 40)
     print(s[s.start == "warm"][["workload", "memory_mb", "n", "work_p50", "work_mean_lo", "work_mean_hi",
                                  "work_cv", "cpu_ms_p50", "cpu_share_p50", "client_p50", "cost_per_1000"]].round(4).to_string())
